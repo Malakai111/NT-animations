@@ -81,7 +81,7 @@ open on a specific car):
 python -m ntrack cars --outdir dist
 ```
 
-- `cars.html` &mdash; ~10 MB self-contained gallery of all 114 animated cars
+- `cars.html` &mdash; ~10 MB self-contained gallery of all 117 animated cars
 - `nt-animator.js` &mdash; vendored browser bundle of
   [teachingcom/nt-animator](https://github.com/teachingcom/nt-animator)
 
@@ -120,7 +120,7 @@ ntrack/
   track.py       deterministic TrackLayout generator
   userscript.py  JS renderers (pseudo-3D + top-down 2D) and HTML/userscript builders
   carpreview.py  standalone nt-animator car preview + all-cars gallery builders
-  vendor/        nt-animator bundle, car manifest, id/name maps, 114 spritesheets
+  vendor/        nt-animator bundle, car manifest, id/name maps, 117 spritesheets
   cli.py         `generate` / `build` / `car` / `cars` commands
 tests/           pytest suite
 ```
@@ -137,7 +137,7 @@ emitters &mdash; and renders it with PIXI. The spritesheet is sliced into textur
 load time and handed to nt-animator pre-initialised, so nothing is fetched.
 Moving the mouse feeds the stage pointer values the composition reads, which is
 what makes the car lean and the wheels spin. `ntrack cars` builds the same thing
-for all 114 animated cars with a picker; switching disposes the old car and its
+for all 117 animated cars with a picker; switching disposes the old car and its
 textures.
 
 **`preview-2d.html` (track cars).** Each car is a PIXI sprite whose texture is
@@ -160,7 +160,7 @@ from `module.exports`.
   (game instance, scene graph, car/texture loading), which are not public.
 - **Car / paint data.** The original fetches real cars from the Nitro Type API;
   the track preview uses a deterministic placeholder palette. The car pages use
-  the real animation data mirrored by the Nitro Type data archive: 114 cars have
+  the real animation data mirrored by the Nitro Type data archive: 117 cars have
   published animation (compositions + spritesheets), the rest do not.
 
 ## License
