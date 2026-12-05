@@ -171,6 +171,39 @@ def test_car_preview_page():
     assert '"cars":{"wflower"' in html.replace(" ", "")
 
 
+def test_loot_index_and_gallery():
+    from ntrack.lootpreview import build_loot_gallery_html, loot_index
+
+    index = loot_index()
+    ids = {item["id"] for item in index}
+    assert "trails/binary" in ids
+    assert "nitros/nitro_arctic" in ids
+    assert "nametags/award_tag" in ids
+    assert "doodads/doodad_award" in ids
+    assert all(item["name"] for item in index)
+    assert all(item["category"] in ("trails", "nitros", "nametags", "doodads") for item in index)
+
+    html = build_loot_gallery_html()
+    assert "nt-animator.js" in html
+    assert 'id="nt-loot-cats"' in html
+    assert 'id="nt-loot-level"' in html
+    assert "applyLevel" in html
+    assert "startEmitters" in html
+    assert "matchesSpec" in html
+    assert '"png":"data:image/png;base64,' in html
+    assert '"trails/binary"' in html.replace(" ", "")
+
+
+def test_loot_doodad_tiers():
+    from ntrack.lootpreview import load_loot_data
+
+    data = load_loot_data()
+    award = data["doodads"]["doodad_award"]["compose"][0]["compose"]
+    tiers = {tuple(layer["doodad"]) for layer in award if "doodad" in layer}
+    assert (":eq", 1) in tiers
+    assert (":eq", 5) in tiers
+
+
 def test_car_index_and_gallery():
     from ntrack.carpreview import build_car_gallery_html, car_index
 

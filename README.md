@@ -88,6 +88,24 @@ python -m ntrack cars --outdir dist
 The animation data (compositions, spritesheet frames, car id map, spritesheets)
 is vendored in `ntrack/vendor/`, so both pages work offline.
 
+### Loot animation preview
+
+Same idea for loot &mdash; trails, nitros, nametags and doodads:
+
+```bash
+python -m ntrack loots --outdir dist
+start dist\loots.html
+```
+
+- `loots.html` (~11 MB) inlines all 202 animated items with a category picker and
+  an item picker; `loots.html#trails/binary` deep-links to one.
+- Doodads are tiered, so a level selector (1-5) filters the composed children the
+  same way the archive does.
+- Trails and nitros are particle emitters, so they need WebGL &mdash; the page
+  prefers WebGL and falls back to the canvas renderer (particles need WebGL).
+- Spritesheets live in `ntrack/vendor/loots/<category>/`, the manifest in
+  `loot-data.json` and names/ids in `loot-names.json`.
+
 ### CLI options
 
 ```
@@ -120,8 +138,9 @@ ntrack/
   track.py       deterministic TrackLayout generator
   userscript.py  JS renderers (pseudo-3D + top-down 2D) and HTML/userscript builders
   carpreview.py  standalone nt-animator car preview + all-cars gallery builders
-  vendor/        nt-animator bundle, car manifest, id/name maps, 117 spritesheets
-  cli.py         `generate` / `build` / `car` / `cars` commands
+  lootpreview.py nt-animator loot gallery (trails, nitros, nametags, doodads)
+  vendor/        nt-animator bundle, car/loot manifests, id/name maps, spritesheets
+  cli.py         `generate` / `build` / `car` / `cars` / `loots` commands
 tests/           pytest suite
 ```
 
@@ -145,6 +164,10 @@ drawn procedurally in the car colour, and its pace is an `animate()` tween
 (keyframes, `easeInOutSine`, `alternate` looping) so cars surge and fall back
 instead of sliding at constant speed. Without the bundle it falls back to plain
 rectangles.
+
+**`loots.html` (trails, nitros, nametags, doodads).** Same composition pipeline
+over the loot categories: sprites are sliced from the vendored sheets, particle
+emitters are activated after composing, and doodad tiers are filtered by level.
 
 nt-animator ships as a Parcel CommonJS bundle, so the pages define `window.module`
 plus a small `require("url")` shim before including it, and pick the exports up

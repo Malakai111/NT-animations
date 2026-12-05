@@ -21,6 +21,7 @@ from .carpreview import (
     build_car_preview_html,
     resolve_car,
 )
+from .lootpreview import build_loot_gallery_html
 from .track import generate_track
 from .userscript import (
     ANIMATOR_BUNDLE,
@@ -135,6 +136,27 @@ def _cmd_cars(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_loots(args: argparse.Namespace) -> int:
+    try:
+        html = build_loot_gallery_html()
+    except CarDataError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    page = outdir / args.name
+    page.write_text(html, encoding="utf-8")
+
+    total = len(re.findall(r'"png":"data:image/png;base64,', html))
+    print(f"loot:   {total} animated items (trails, nitros, nametags, doodads)")
+    print(f"wrote {page}  ({page.stat().st_size / 1024 / 1024:.1f} MB)")
+    if _copy_animator(outdir) is not None:
+        print(f"wrote {outdir / ANIMATOR_BUNDLE.name}")
+    print(f"\nOpen {page.resolve()} and pick a category / item.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ntrack",
@@ -181,6 +203,14 @@ def build_parser() -> argparse.ArgumentParser:
     cars.add_argument("--outdir", default="dist", help="output directory (default: dist)")
     cars.add_argument("--name", default="cars.html", help="output file name")
     cars.set_defaults(func=_cmd_cars)
+
+    loots = sub.add_parser(
+        "loots",
+        help="emit a gallery page with every animated loot item",
+    )
+    loots.add_argument("--outdir", default="dist", help="output directory (default: dist)")
+    loots.add_argument("--name", default="loots.html", help="output file name")
+    loots.set_defaults(func=_cmd_loots)
 
     return parser
 
