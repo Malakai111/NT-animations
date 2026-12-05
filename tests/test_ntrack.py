@@ -194,6 +194,54 @@ def test_loot_index_and_gallery():
     assert '"trails/binary"' in html.replace(" ", "")
 
 
+def test_loot_skipped_items():
+    from ntrack.lootpreview import loot_skipped
+
+    skipped = dict(loot_skipped())
+    # authored with a layer that has no type: nt-animator cannot build it
+    assert "trails/phaser" in skipped
+    # repeater layers hit a bug in nt-animator
+    assert "nametags/books_tag" in skipped
+
+
+def test_loot_particles_sheet():
+    from ntrack.lootpreview import build_loot_gallery_html, load_loot_data
+
+    data = load_loot_data()
+    assert "particles" in data["spritesheets"]
+    html = build_loot_gallery_html()
+    # items such as trails/lightning emit from the shared particles sheet
+    assert "installSheet(animator, \"particles\"" in html
+    assert "PARTICLES_PNG" in html
+
+
+def test_loot_nitros_are_made_continuous():
+    from ntrack.lootpreview import _prepare_composition, load_loot_data
+
+    data = load_loot_data()
+    comp = _prepare_composition("nitros", data["nitros"]["nitro_arctic"])
+    emitters = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "emitter":
+                emitters.append(node)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(comp)
+    assert emitters
+    # one-shot bursts would never restart, so the preview forces looping
+    assert all(e.get("auto") is True for e in emitters)
+    assert all("duration" not in (e.get("emit") or {}) for e in emitters)
+
+    # other categories are passed through untouched
+    assert _prepare_composition("trails", data["trails"]["binary"]) is data["trails"]["binary"]
+
+
 def test_loot_doodad_tiers():
     from ntrack.lootpreview import load_loot_data
 

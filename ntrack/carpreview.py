@@ -269,7 +269,7 @@ PAGE_SCRIPT = r"""
 
     var animator;
     try {
-      animator = new NT.Animator(MANIFEST, { baseUrl: "", seed: 20260118 });
+      animator = new NT.Animator(MANIFEST, { baseUrl: "", seed: 20260118, animationUpdateFrequency: 1, emitterUpdateFrequency: 1 });
     } catch (err) {
       say("failed to start nt-animator: " + err);
       return;
@@ -585,7 +585,7 @@ GALLERY_SCRIPT = r"""
 
     var animator;
     try {
-      animator = new NT.Animator(MANIFEST, { baseUrl: "", seed: 20260118 });
+      animator = new NT.Animator(MANIFEST, { baseUrl: "", seed: 20260118, animationUpdateFrequency: 1, emitterUpdateFrequency: 1 });
       window.__ntAnimator = animator;
     } catch (err) {
       say("failed to start nt-animator: " + err);

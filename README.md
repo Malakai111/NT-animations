@@ -97,14 +97,18 @@ python -m ntrack loots --outdir dist
 start dist\loots.html
 ```
 
-- `loots.html` (~11 MB) inlines all 202 animated items with a category picker and
+- `loots.html` (~11 MB) inlines all 199 animated items with a category picker and
   an item picker; `loots.html#trails/binary` deep-links to one.
 - Doodads are tiered, so a level selector (1-5) filters the composed children the
   same way the archive does.
 - Trails and nitros are particle emitters, so they need WebGL &mdash; the page
   prefers WebGL and falls back to the canvas renderer (particles need WebGL).
-- Spritesheets live in `ntrack/vendor/loots/<category>/`, the manifest in
-  `loot-data.json` and names/ids in `loot-names.json`.
+  Nitro bursts are made continuous, otherwise the one-shot emitter never restarts.
+- A few authored items cannot be built (a layer without a `type`, or `repeater`
+  layers, which hit a bug in nt-animator); they are skipped, see `loot_skipped()`.
+- Spritesheets live in `ntrack/vendor/loots/` (including the shared
+  `particles.png`), the manifest in `loot-data.json` and names/ids in
+  `loot-names.json`.
 
 ### CLI options
 

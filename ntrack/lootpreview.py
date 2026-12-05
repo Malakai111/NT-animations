@@ -29,6 +29,7 @@ CATEGORY_LABELS = {
     "doodads": "Doodads",
 }
 DOODAD_LEVELS = (1, 2, 3, 4, 5)
+DEFAULT_CATEGORY = "nametags"
 
 SOURCE = "https://nitrotype.info/assets/animated"
 
@@ -53,14 +54,51 @@ def loot_sheet_path(category: str, key: str) -> Path:
     return LOOT_SHEETS_DIR / category / f"{key}.png"
 
 
-def loot_index() -> list[dict]:
-    """List every loot item that has both a composition and a spritesheet."""
+LAYER_TYPES = {"sprite", "marker", "group", "mask", "emitter", "repeater", "var"}
+
+
+def _unsupported(node) -> str | None:
+    """Return a reason when a composition uses something nt-animator cannot build."""
+    if isinstance(node, dict):
+        compose = node.get("compose")
+        if isinstance(compose, list):
+            for layer in compose:
+                if not isinstance(layer, dict) or "type" not in layer:
+                    return "layer without a type"
+                if layer.get("type") not in LAYER_TYPES:
+                    return f"unknown layer type {layer.get('type')!r}"
+                if layer.get("type") == "repeater":
+                    return "repeater layers are not supported"
+                reason = _unsupported(layer)
+                if reason:
+                    return reason
+        for key, value in node.items():
+            if key == "compose":
+                continue
+            reason = _unsupported(value)
+            if reason:
+                return reason
+    elif isinstance(node, list):
+        for value in node:
+            reason = _unsupported(value)
+            if reason:
+                return reason
+    return None
+
+
+def _loot_entries() -> tuple[list[dict], list[tuple[str, str]]]:
     data = load_loot_data()
     names = load_loot_names()
     index = []
+    skipped = []
     for category in LOOT_CATEGORIES:
         for key in sorted(data.get(category, {})):
             if not loot_sheet_path(category, key).exists():
+                skipped.append((f"{category}/{key}", "no spritesheet"))
+                continue
+            reason = _unsupported(data[category][key])
+            if reason:
+                skipped.append((f"{category}/{key}", reason))
                 continue
             entry = names.get(f"{category}/{key}") or {}
             index.append(
@@ -72,7 +110,17 @@ def loot_index() -> list[dict]:
                     "ids": entry.get("ids") or [],
                 }
             )
-    return index
+    return index, skipped
+
+
+def loot_index() -> list[dict]:
+    """List every loot item that has a composition and a spritesheet and can be built."""
+    return _loot_entries()[0]
+
+
+def loot_skipped() -> list[tuple[str, str]]:
+    """List the animated items the page cannot build, with the reason."""
+    return _loot_entries()[1]
 
 
 LOOT_SCRIPT = r"""
@@ -84,6 +132,8 @@ LOOT_SCRIPT = r"""
   var CATS = __CATS__;
   var LEVELS = __LEVELS__;
   var LABELS = __LABELS__;
+  var DEFAULT_CATEGORY = __DEFAULT_CATEGORY__;
+  var PARTICLES_PNG = __PARTICLES_PNG__;
 
   var hud = document.getElementById("nt-loot-hud");
   var host = document.getElementById("nt-loot-stage");
@@ -206,7 +256,7 @@ LOOT_SCRIPT = r"""
   }
 
   // --- spritesheets -----------------------------------------------------
-  function installSheet(animator, sheetId, image, frames) {
+  function installSheet(animator, sheetId, image, frames, track) {
     var base = new PIXI.BaseTexture(image);
     var sheet = { hasPng: true, hasJpg: false, __initialized__: true };
     var textures = [];
@@ -219,7 +269,7 @@ LOOT_SCRIPT = r"""
       textures.push(texture);
     }
     animator.manifest.spritesheets[sheetId] = sheet;
-    currentSheet = { base: base, textures: textures };
+    if (track !== false) currentSheet = { base: base, textures: textures };
   }
 
   function clearSheet() {
@@ -274,7 +324,8 @@ LOOT_SCRIPT = r"""
 
     activate();
     if (repeat) {
-      emitTimer = setInterval(activate, 1500);
+      // nitros are bursts: re-trigger often enough that one is always alive
+      emitTimer = setInterval(activate, 900);
     }
   }
 
@@ -396,7 +447,7 @@ LOOT_SCRIPT = r"""
   }
 
   function currentCategory() {
-    return catPicker && catPicker.value ? catPicker.value : CATS[0];
+    return catPicker && catPicker.value ? catPicker.value : DEFAULT_CATEGORY;
   }
 
   function fillCategoryPicker() {
@@ -436,7 +487,15 @@ LOOT_SCRIPT = r"""
 
     var animator;
     try {
-      animator = new NT.Animator(MANIFEST, { baseUrl: "", seed: 20260118 });
+      // the frequencies must be set explicitly: nt-animator's throttled
+      // updaters do `frame % options[key]`, which is NaN (never 0) when unset,
+      // so emitters and animations would never tick
+      animator = new NT.Animator(MANIFEST, {
+        baseUrl: "",
+        seed: 20260118,
+        animationUpdateFrequency: 1,
+        emitterUpdateFrequency: 1
+      });
       window.__ntAnimator = animator;
     } catch (err) {
       say("failed to start nt-animator: " + err);
@@ -455,7 +514,7 @@ LOOT_SCRIPT = r"""
     }
 
     if (catPicker) {
-      catPicker.value = initialCategory || CATS[0];
+      catPicker.value = initialCategory || DEFAULT_CATEGORY;
       catPicker.addEventListener("change", onCategoryChange);
     }
     if (levelBox) levelBox.style.display = currentCategory() === "doodads" ? "" : "none";
@@ -471,12 +530,54 @@ LOOT_SCRIPT = r"""
       });
     }
 
-    if (itemPicker && itemPicker.value) loadItem(itemPicker.value);
+    // some items emit particles from the shared particles sheet
+    var particles = new Image();
+    var start = function () {
+      if (itemPicker && itemPicker.value) loadItem(itemPicker.value);
+    };
+    particles.onload = function () {
+      if (MANIFEST.spritesheets.particles) {
+        installSheet(animator, "particles", particles, MANIFEST.spritesheets.particles, false);
+      }
+      start();
+    };
+    particles.onerror = start;
+    particles.src = PARTICLES_PNG;
   }
 
   boot();
 })();
 """
+
+
+def _prepare_composition(category: str, comp: dict) -> dict:
+    """Nitros are authored as one-shot bursts; make them loop for the preview.
+
+    A manual emitter (``auto: false``) is only reachable through its
+    container's ``activate()`` and nt-animator does not expose the emitter, so
+    the burst would never restart. Emitting continuously keeps it visible.
+    """
+    if category != "nitros":
+        return comp
+
+    comp = json.loads(json.dumps(comp))
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "emitter":
+                node["auto"] = True
+                node.pop("autoStart", None)
+                emit = node.get("emit")
+                if isinstance(emit, dict):
+                    emit.pop("duration", None)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(comp)
+    return comp
 
 
 def build_loot_gallery_html(title: str | None = None) -> str:
@@ -490,7 +591,10 @@ def build_loot_gallery_html(title: str | None = None) -> str:
 
     manifest = {"version": data.get("version", "1"), "spritesheets": data.get("spritesheets", {})}
     for category in LOOT_CATEGORIES:
-        manifest[category] = data.get(category, {})
+        manifest[category] = {
+            key: _prepare_composition(category, comp)
+            for key, comp in data.get(category, {}).items()
+        }
 
     items = {}
     for item in loot_index():
@@ -519,6 +623,8 @@ def build_loot_gallery_html(title: str | None = None) -> str:
         .replace("__CATS__", _json(list(LOOT_CATEGORIES)))
         .replace("__LEVELS__", _json(list(DOODAD_LEVELS)))
         .replace("__LABELS__", _json(CATEGORY_LABELS))
+        .replace("__DEFAULT_CATEGORY__", _json(DEFAULT_CATEGORY))
+        .replace("__PARTICLES_PNG__", _json(_particles_data_url()))
     )
 
     title = title or "Animated Nitro Type loot - nt-track-py"
@@ -575,5 +681,15 @@ def _data_url(category: str, key: str) -> str:
             f"missing spritesheet for {category}/{key}: {path}\n"
             f"download it from {SOURCE}/{category}/{key}.png"
         )
+    payload = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{payload}"
+
+
+def _particles_data_url() -> str:
+    import base64
+
+    path = LOOT_SHEETS_DIR / "particles.png"
+    if not path.exists():
+        return ""
     payload = base64.b64encode(path.read_bytes()).decode("ascii")
     return f"data:image/png;base64,{payload}"
