@@ -88,6 +88,24 @@ python -m ntrack cars --outdir dist
 The animation data (compositions, spritesheet frames, car id map, spritesheets)
 is vendored in `ntrack/vendor/`, so both pages work offline.
 
+### Loot designer
+
+Design custom loot in the browser and export it:
+
+```bash
+python -m ntrack gen --outdir dist
+start dist\generate.html
+```
+
+- Pick a type (car, trail, nametag, nitro, doodad), a name, a seed and a hue, then hit
+  **Generate**. The spritesheet is painted on a canvas at runtime, sliced into PIXI
+  textures and composed with nt-animator, so the result is a real animation &mdash;
+  spinning wheels, emitting trails, twinkling doodads.
+- **PNG** exports the spritesheet, **JSON** the composition + frame map, and
+  **Download standalone HTML** a single-file page that plays the design
+  (it needs `nt-animator.js` next to it).
+- `generate.html?type=trail&seed=1337&hue=190` opens on a specific setup.
+
 ### Loot animation preview
 
 Same idea for loot &mdash; trails, nitros, nametags and doodads:
@@ -143,8 +161,9 @@ ntrack/
   userscript.py  JS renderers (pseudo-3D + top-down 2D) and HTML/userscript builders
   carpreview.py  standalone nt-animator car preview + all-cars gallery builders
   lootpreview.py nt-animator loot gallery (trails, nitros, nametags, doodads)
+  genpage.py     procedural loot designer (generate.html)
   vendor/        nt-animator bundle, car/loot manifests, id/name maps, spritesheets
-  cli.py         `generate` / `build` / `car` / `cars` / `loots` commands
+  cli.py         `generate` / `build` / `car` / `cars` / `loots` / `gen` commands
 tests/           pytest suite
 ```
 

@@ -157,6 +157,21 @@ def _cmd_loots(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_gen(args: argparse.Namespace) -> int:
+    from .genpage import build_generator_html
+
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    page = outdir / args.name
+    page.write_text(build_generator_html(), encoding="utf-8")
+
+    print(f"wrote {page}")
+    if _copy_animator(outdir) is not None:
+        print(f"wrote {outdir / ANIMATOR_BUNDLE.name}")
+    print(f"\nOpen {page.resolve()} to design cars, trails, nametags, nitros and doodads.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ntrack",
@@ -211,6 +226,14 @@ def build_parser() -> argparse.ArgumentParser:
     loots.add_argument("--outdir", default="dist", help="output directory (default: dist)")
     loots.add_argument("--name", default="loots.html", help="output file name")
     loots.set_defaults(func=_cmd_loots)
+
+    gen = sub.add_parser(
+        "gen",
+        help="emit the procedural loot designer page",
+    )
+    gen.add_argument("--outdir", default="dist", help="output directory (default: dist)")
+    gen.add_argument("--name", default="generate.html", help="output file name")
+    gen.set_defaults(func=_cmd_gen)
 
     return parser
 
