@@ -172,6 +172,34 @@ def _cmd_gen(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_race(args: argparse.Namespace) -> int:
+    from .racepage import build_race_html, pick_cars
+
+    layout = generate_track(seed=args.seed, lane_count=args.lanes)
+    keys = [k.strip() for k in args.car.split(",") if k.strip()] if args.car else []
+    if not keys:
+        keys = pick_cars(args.racers, args.seed)
+    try:
+        html = build_race_html(layout, keys)
+    except CarDataError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    page = outdir / args.name
+    page.write_text(html, encoding="utf-8")
+    (outdir / "track.json").write_text(json.dumps(layout.to_dict(), indent=2), encoding="utf-8")
+
+    print(f"track:  {layout.name}  (seed={layout.seed}, lanes={layout.lane_count})")
+    print(f"racers: {', '.join(keys)}")
+    print(f"wrote {page}  ({page.stat().st_size / 1024:.0f} KB)")
+    if _copy_animator(outdir) is not None:
+        print(f"wrote {outdir / ANIMATOR_BUNDLE.name}")
+    print(f"\nOpen {page.resolve()} to watch the race.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ntrack",
@@ -235,6 +263,17 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("--name", default="generate.html", help="output file name")
     gen.set_defaults(func=_cmd_gen)
 
+    race = sub.add_parser(
+        "race",
+        help="emit a pseudo-3D race view of a generated track",
+    )
+    add_common(race)
+    race.add_argument("--racers", type=int, default=5, help="number of racers (default: 5)")
+    race.add_argument("--car", default="", help="comma separated asset keys, e.g. wflower,amg")
+    race.add_argument("--outdir", default="dist", help="output directory (default: dist)")
+    race.add_argument("--name", default="race.html", help="output file name")
+    race.set_defaults(func=_cmd_race)
+
     return parser
 
 
@@ -246,3 +285,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

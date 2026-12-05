@@ -88,6 +88,23 @@ python -m ntrack cars --outdir dist
 The animation data (compositions, spritesheet frames, car id map, spritesheets)
 is vendored in `ntrack/vendor/`, so both pages work offline.
 
+### Race view
+
+Watch a generated track with real animated cars:
+
+```bash
+python -m ntrack race --seed NEON --lanes 4 --racers 5 --outdir dist
+start dist\race.html
+```
+
+- Pseudo-3D road drawn with PIXI from the Python layout (segment curves + lengths),
+  with rumble strips, lane dashes and a scrolling sky.
+- Racers are real nt-animator car compositions from `ntrack/vendor/` (spinning
+  wheels, emitters), scaled by perspective and sorted far-to-near.
+- 3-2-1-GO countdown, speed/position/lap HUD, the camera follows the player car.
+- `--car wflower,amg` picks specific cars; `--racers N` picks N deterministically
+  from the seed. Outputs `race.html`, `nt-animator.js` and `track.json`.
+
 ### Loot designer
 
 Design custom loot in the browser and export it:
@@ -162,8 +179,9 @@ ntrack/
   carpreview.py  standalone nt-animator car preview + all-cars gallery builders
   lootpreview.py nt-animator loot gallery (trails, nitros, nametags, doodads)
   genpage.py     procedural loot designer (generate.html)
+  racepage.py    pseudo-3D race view with nt-animator cars (race.html)
   vendor/        nt-animator bundle, car/loot manifests, id/name maps, spritesheets
-  cli.py         `generate` / `build` / `car` / `cars` / `loots` / `gen` commands
+  cli.py         `generate` / `build` / `car` / `cars` / `loots` / `gen` / `race` commands
 tests/           pytest suite
 ```
 
